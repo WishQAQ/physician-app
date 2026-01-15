@@ -2,6 +2,11 @@
  * @Description: 图片上传组件
  * @Author: Wish.WUJUNLONG
  * @Date: 2025-01-15
+ * 
+ * 示例:
+ * <ImageUploader v-model="images" :max-count="9" />
+ * <ImageUploader v-model="avatar" :max-count="1" shape="circle" />
+ * <ImageUploader v-model="photos" :max-size="5*1024*1024" tips="最多上传9张，每张不超过5MB" />
 -->
 <template>
   <view class="image_uploader">

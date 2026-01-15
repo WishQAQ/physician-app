@@ -2,6 +2,11 @@
  * @Description: 空状态组件
  * @Author: Wish.WUJUNLONG
  * @Date: 2025-01-15
+ * 
+ * 示例:
+ * <EmptyState mode="data" text="暂无数据" />
+ * <EmptyState mode="search" text="未找到相关内容" />
+ * <EmptyState mode="network" :show-button="true" button-text="重新加载" @click="reload" />
 -->
 <template>
   <view class="empty_state">

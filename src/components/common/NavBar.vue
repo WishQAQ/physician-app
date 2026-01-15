@@ -2,6 +2,11 @@
  * @Description: 自定义导航栏组件
  * @Author: Wish.WUJUNLONG
  * @Date: 2025-01-14
+ * 
+ * 示例:
+ * <NavBar title="页面标题" />
+ * <NavBar title="页面标题" :show-back="false" />
+ * <NavBar title="页面标题" bg-color="#5677fc" title-color="#fff" icon-color="#fff" />
 -->
 <template>
   <view class="nav_bar" :style="navBarStyle">
