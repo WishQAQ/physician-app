@@ -40,6 +40,13 @@
         "navigationBarTitleText": "签名",
         "navigationStyle": "custom"
       }
+    },
+    {
+      "path": "pages/usignature/index",
+      "style": {
+        "navigationBarTitleText": "U签名",
+        "navigationStyle": "custom"
+      }
     }
   ],
   "globalStyle": {

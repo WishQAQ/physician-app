@@ -364,6 +364,80 @@
         </view>
       </view>
       
+      <!-- 组件示例 -->
+      <view class="demo_section">
+        <view class="section_title">
+          <text class="title_text">基于uview-plus的签名组件</text>
+          <text class="title_desc">点击签名区域跳转到全屏签名页面</text>
+        </view>
+        
+        <!-- 默认 -->
+        <view class="demo_item">
+          <text class="item_label">默认签名</text>
+          <USignaturePad 
+            v-model="form.usignature1"
+            placeholder="请在此处签名"
+            @sign="handleUSignComplete"
+          />
+          <text class="item_value">{{ form.usignature1 ? '已签名' : '未签名' }}</text>
+        </view>
+        
+        <!-- 自定义样式 -->
+        <view class="demo_item">
+          <text class="item_label">自定义签名样式（竖屏）</text>
+          <USignaturePad 
+            v-model="form.usignature2"
+            placeholder="医生签名"
+            title="医生电子签名"
+            :height="150"
+            border-color="#52c41a"
+            bg-color="#f6ffed"
+            border-style="solid"
+            :border-radius="12"
+            placeholder-color="#52c41a"
+            :sign-config="{
+              orientation: 'portrait',
+              penColor: '#52c41a',
+              lineWidth: 4,
+              backgroundColor: '#ffffff'
+            }"
+          />
+          <text class="item_value">{{ form.usignature2 ? '已签名' : '未签名' }}</text>
+        </view>
+        
+        <!-- 自定义插槽 -->
+        <view class="demo_item">
+          <text class="item_label">自定义插槽</text>
+          <USignaturePad 
+            v-model="form.usignature3"
+            :height="120"
+            title="客户签名确认"
+            :sign-config="{
+              orientation: 'landscape',
+              penColor: '#722ed1',
+              lineWidth: 3
+            }"
+          >
+            <template #default="{ signature, sign, clear }">
+              <view class="custom_u_signature" @click="sign">
+                <view v-if="!signature" class="custom_u_placeholder">
+                  <u-icon name="edit-pen" size="40" color="#909399"></u-icon>
+                  <text class="custom_u_text">点击进行电子签名</text>
+                </view>
+                <view v-else class="custom_u_signed">
+                  <image :src="signature" class="custom_u_signature_img" mode="aspectFit" />
+                  <view class="custom_u_actions">
+                    <text class="custom_u_action" @click.stop="sign">重签</text>
+                    <text class="custom_u_action delete" @click.stop="clear">删除</text>
+                  </view>
+                </view>
+              </view>
+            </template>
+          </USignaturePad>
+          <text class="item_value">{{ form.usignature3 ? '已签名' : '未签名' }}</text>
+        </view>
+      </view>
+      
       <!-- 操作按钮 -->
       <view class="demo_section">
         <view class="button_group">
@@ -396,6 +470,7 @@ import CascadePicker from '@/components/common/CascadePicker.vue'
 import ImageUploader from '@/components/common/ImageUploader.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import SignaturePad from '@/components/common/SignaturePad.vue'
+import USignaturePad from '@/components/common/USignaturePad.vue'
 
 // 表单数据
 const form = reactive({
@@ -415,7 +490,10 @@ const form = reactive({
   signature1: '',
   signature2: '',
   signature3: '',
-  signature4: ''
+  signature4: '',
+  usignature1: '',
+  usignature2: '',
+  usignature3: ''
 })
 
 // 自定义学历数据
@@ -546,6 +624,16 @@ const handleSignComplete = (signature) => {
   })
 }
 
+// USignaturePad 签名完成
+const handleUSignComplete = (signature) => {
+  console.log('签名完成:', signature)
+  uni.showToast({
+    title: '签名成功',
+    icon: 'success',
+    duration: 1500
+  })
+}
+
 // 提交表单
 const handleSubmit = () => {
   console.log('表单数据:', form)
@@ -620,6 +708,9 @@ const handleReset = () => {
         form.signature2 = ''
         form.signature3 = ''
         form.signature4 = ''
+        form.usignature1 = ''
+        form.usignature2 = ''
+        form.usignature3 = ''
         
         uni.showToast({
           title: '已重置',
@@ -842,6 +933,73 @@ const handleReset = () => {
       border-radius: 4rpx;
       font-size: 20rpx;
       color: #5677fc;
+      
+      &.delete {
+        color: #f56c6c;
+      }
+      
+      &:active {
+        opacity: 0.7;
+      }
+    }
+  }
+}
+
+// 自定义样式
+.custom_u_signature {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2rpx dashed #dcdfe6;
+  border-radius: 8rpx;
+  background: #fafafa;
+  
+  &:active {
+    border-color: #5677fc;
+    background: #f0f3ff;
+  }
+}
+
+.custom_u_placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+  
+  .custom_u_text {
+    font-size: 24rpx;
+    color: #909399;
+  }
+}
+
+.custom_u_signed {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  
+  .custom_u_signature_img {
+    width: 100%;
+    height: 100%;
+  }
+  
+  .custom_u_actions {
+    position: absolute;
+    top: 8rpx;
+    right: 8rpx;
+    display: flex;
+    gap: 16rpx;
+    
+    .custom_u_action {
+      padding: 8rpx 16rpx;
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 4rpx;
+      font-size: 20rpx;
+      color: #722ed1;
       
       &.delete {
         color: #f56c6c;

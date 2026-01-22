@@ -143,7 +143,8 @@ const state = reactive({
   canvasWidth: 0,
   canvasHeight: 0,
   canvasRect: null, // 添加画布位置信息缓存
-  showTools: false // 工具栏显示状态
+  showTools: false, // 工具栏显示状态
+  points: [] // 存储点，用于平滑处理
 })
 
 // 是否横屏模式
@@ -177,19 +178,26 @@ const initCanvas = () => {
       state.canvasHeight = rect.height
       state.canvasRect = rect // 缓存画布位置信息
       
-      // #ifdef H5
       state.canvasContext = uni.createCanvasContext('signatureCanvas')
-      // #endif
-      
-      // #ifndef H5
-      state.canvasContext = uni.createCanvasContext('signatureCanvas')
-      // #endif
       
       if (state.canvasContext) {
+        // 设置画笔属性
         state.canvasContext.setLineCap('round')
         state.canvasContext.setLineJoin('round')
         state.canvasContext.setLineWidth(config.penWidth)
         state.canvasContext.setStrokeStyle(config.penColor)
+        state.canvasContext.setFillStyle(config.penColor)
+        
+        // 设置画布背景
+        state.canvasContext.setFillStyle(config.backgroundColor)
+        state.canvasContext.fillRect(0, 0, state.canvasWidth, state.canvasHeight)
+        state.canvasContext.draw()
+        
+        // 重新设置画笔颜色
+        state.canvasContext.setFillStyle(config.penColor)
+        state.canvasContext.setStrokeStyle(config.penColor)
+        
+        console.log('画布初始化:', state.canvasWidth, 'x', state.canvasHeight)
       }
     }
   }).exec()
@@ -210,6 +218,7 @@ const setPenColor = (color) => {
   config.penColor = color
   if (state.canvasContext) {
     state.canvasContext.setStrokeStyle(color)
+    state.canvasContext.setFillStyle(color)
   }
 }
 
@@ -218,47 +227,99 @@ const handleTouchStart = (e) => {
   if (!state.canvasContext) return
   
   const touch = e.touches[0] || e.changedTouches[0]
-  let rect
+  if (!touch) return
   
-  // H5 端和其他端的处理方式不同
-  // #ifdef H5
-  const canvas = document.querySelector('.signature_canvas')
-  if (canvas) {
-    rect = canvas.getBoundingClientRect()
-  } else {
-    return
-  }
-  // #endif
+  let rect = state.canvasRect
   
-  // #ifndef H5
-  // 非 H5 端使用 uni.createSelectorQuery
-  if (!state.canvasRect) {
-    const query = uni.createSelectorQuery()
-    query.select('.signature_canvas').boundingClientRect((rectData) => {
-      state.canvasRect = rectData
-      startDrawing(touch, rectData)
-    }).exec()
-    return
+  // 如果没有缓存的位置信息，重新获取
+  if (!rect) {
+    // #ifdef H5
+    const canvas = document.querySelector('.signature_canvas')
+    if (canvas) {
+      rect = canvas.getBoundingClientRect()
+    } else {
+      return
+    }
+    // #endif
+    
+    // #ifndef H5
+    // 非 H5 端使用缓存的位置信息
+    if (!state.canvasRect) return
+    rect = state.canvasRect
+    // #endif
   }
-  rect = state.canvasRect
-  // #endif
   
   startDrawing(touch, rect)
 }
 
-// 开始绘制
+// 获取触摸点坐标
+const getTouchPoint = (touch, rect) => {
+  // H5 端使用 clientX/clientY
+  if (touch.clientX !== undefined && touch.clientY !== undefined) {
+    return {
+      x: touch.clientX - rect.left,
+      y: touch.clientY - rect.top
+    }
+  }
+  
+  // App 端和小程序端使用 x/y
+  if (touch.x !== undefined && touch.y !== undefined) {
+    return {
+      x: touch.x - rect.left,
+      y: touch.y - rect.top
+    }
+  }
+  
+  // 兜底
+  return {
+    x: (touch.pageX || touch.clientX || 0) - rect.left,
+    y: (touch.pageY || touch.clientY || 0) - rect.top
+  }
+}
+
+// 开始
 const startDrawing = (touch, rect) => {
   state.isDrawing = true
   state.hasSignature = true
   
-  // H5 端使用 clientX/clientY，其他端使用 x/y
-  const x = touch.clientX !== undefined ? touch.clientX - rect.left : touch.x - rect.left
-  const y = touch.clientY !== undefined ? touch.clientY - rect.top : touch.y - rect.top
+  const point = getTouchPoint(touch, rect)
+  state.lastPoint = point
+  state.points = [point] // 重置点数组
   
-  state.lastPoint = { x, y }
+  // 起始点
+  state.canvasContext.beginPath()
+  state.canvasContext.arc(point.x, point.y, config.penWidth / 2, 0, 2 * Math.PI)
+  state.canvasContext.fill()
+  state.canvasContext.draw(true)
+}
+
+// 平滑
+const drawSmoothLine = (points) => {
+  if (points.length < 2) return
   
   state.canvasContext.beginPath()
-  state.canvasContext.moveTo(state.lastPoint.x, state.lastPoint.y)
+  state.canvasContext.moveTo(points[0].x, points[0].y)
+  
+  for (let i = 1; i < points.length - 2; i++) {
+    const xc = (points[i].x + points[i + 1].x) / 2
+    const yc = (points[i].y + points[i + 1].y) / 2
+    state.canvasContext.quadraticCurveTo(points[i].x, points[i].y, xc, yc)
+  }
+  
+  // 绘制最后一段
+  if (points.length >= 2) {
+    const lastPoint = points[points.length - 1]
+    const secondLastPoint = points[points.length - 2]
+    state.canvasContext.quadraticCurveTo(
+      secondLastPoint.x, 
+      secondLastPoint.y, 
+      lastPoint.x, 
+      lastPoint.y
+    )
+  }
+  
+  state.canvasContext.stroke()
+  state.canvasContext.draw(true)
 }
 
 // 触摸移动
@@ -268,8 +329,11 @@ const handleTouchMove = (e) => {
   e.preventDefault()
   
   const touch = e.touches[0] || e.changedTouches[0]
-  let rect
+  if (!touch) return
   
+  let rect = state.canvasRect
+  
+  // 获取实时位置
   // #ifdef H5
   const canvas = document.querySelector('.signature_canvas')
   if (canvas) {
@@ -279,31 +343,46 @@ const handleTouchMove = (e) => {
   }
   // #endif
   
+  // 其他端使用缓存的位置
   // #ifndef H5
-  rect = state.canvasRect
   if (!rect) return
   // #endif
   
-  // H5 端使用 clientX/clientY，其他端使用 x/y
-  const x = touch.clientX !== undefined ? touch.clientX - rect.left : touch.x - rect.left
-  const y = touch.clientY !== undefined ? touch.clientY - rect.top : touch.y - rect.top
+  const currentPoint = getTouchPoint(touch, rect)
   
-  const currentPoint = { x, y }
+  // 添加点到数组
+  state.points.push(currentPoint)
   
-  state.canvasContext.lineTo(currentPoint.x, currentPoint.y)
-  state.canvasContext.stroke()
-  state.canvasContext.draw(true)
+  // 移除最早的点
+  if (state.points.length > 10) {
+    state.points.shift()
+  }
+  
+  // 直线
+  if (state.lastPoint) {
+    state.canvasContext.beginPath()
+    state.canvasContext.moveTo(state.lastPoint.x, state.lastPoint.y)
+    state.canvasContext.lineTo(currentPoint.x, currentPoint.y)
+    state.canvasContext.stroke()
+    state.canvasContext.draw(true)
+  }
   
   state.lastPoint = currentPoint
 }
 
 // 触摸结束
 const handleTouchEnd = () => {
+  if (state.isDrawing && state.points.length > 1) {
+    // 平滑结束线条
+    drawSmoothLine(state.points.slice(-3)) // 只平滑最后几个点
+  }
+  
   state.isDrawing = false
   state.lastPoint = null
+  state.points = []
 }
 
-// 鼠标事件处理（H5 端）
+// 鼠标处理
 const handleMouseDown = (e) => {
   // #ifdef H5
   if (!state.canvasContext) return
@@ -316,13 +395,18 @@ const handleMouseDown = (e) => {
   state.isDrawing = true
   state.hasSignature = true
   
-  state.lastPoint = {
-    x: e.clientX - rect.left,
-    y: e.clientY - rect.top
-  }
+  const x = e.clientX - rect.left
+  const y = e.clientY - rect.top
+  
+  state.lastPoint = { x, y }
   
   state.canvasContext.beginPath()
-  state.canvasContext.moveTo(state.lastPoint.x, state.lastPoint.y)
+  state.canvasContext.moveTo(x, y)
+  
+  // 绘制一个小圆点
+  state.canvasContext.arc(x, y, config.penWidth / 2, 0, 2 * Math.PI)
+  state.canvasContext.fill()
+  state.canvasContext.draw(true)
   // #endif
 }
 
@@ -337,14 +421,21 @@ const handleMouseMove = (e) => {
   
   const rect = canvas.getBoundingClientRect()
   
-  const currentPoint = {
-    x: e.clientX - rect.left,
-    y: e.clientY - rect.top
-  }
+  const x = e.clientX - rect.left
+  const y = e.clientY - rect.top
+  const currentPoint = { x, y }
   
-  state.canvasContext.lineTo(currentPoint.x, currentPoint.y)
-  state.canvasContext.stroke()
-  state.canvasContext.draw(true)
+  // 添加点到数组
+  state.points.push(currentPoint)
+  
+  // 直线
+  if (state.lastPoint) {
+    state.canvasContext.beginPath()
+    state.canvasContext.moveTo(state.lastPoint.x, state.lastPoint.y)
+    state.canvasContext.lineTo(currentPoint.x, currentPoint.y)
+    state.canvasContext.stroke()
+    state.canvasContext.draw(true)
+  }
   
   state.lastPoint = currentPoint
   // #endif
@@ -352,8 +443,13 @@ const handleMouseMove = (e) => {
 
 const handleMouseUp = () => {
   // #ifdef H5
+  if (state.isDrawing && state.points.length > 1) {
+    drawSmoothLine(state.points.slice(-3))
+  }
+  
   state.isDrawing = false
   state.lastPoint = null
+  state.points = []
   // #endif
 }
 
@@ -365,8 +461,17 @@ const handleClear = () => {
     return
   }
   
+  // 清除画布并重新设置背景
   state.canvasContext.clearRect(0, 0, state.canvasWidth, state.canvasHeight)
+  state.canvasContext.setFillStyle(config.backgroundColor)
+  state.canvasContext.fillRect(0, 0, state.canvasWidth, state.canvasHeight)
   state.canvasContext.draw()
+  
+  // 重新设置画笔属性
+  state.canvasContext.setFillStyle(config.penColor)
+  state.canvasContext.setStrokeStyle(config.penColor)
+  state.canvasContext.setLineWidth(config.penWidth)
+  
   state.hasSignature = false
   
   uni.showToast({
@@ -390,16 +495,12 @@ const handleComplete = () => {
   
   console.log('开始生成签名图片')
   
-  // 将画布内容转为图片
-  uni.canvasToTempFilePath({
+  const canvasOptions = {
     canvasId: 'signatureCanvas',
-    // #ifdef H5
-    canvas: document.querySelector('#signatureCanvas'),
-    // #endif
     success: (res) => {
       console.log('签名图片生成成功:', res.tempFilePath)
       
-      // 通过事件传递签名结果
+      // 传递签名结果
       const eventChannel = currentPage.getOpenerEventChannel && currentPage.getOpenerEventChannel()
       if (eventChannel) {
         eventChannel.emit('signatureComplete', {
@@ -416,7 +517,23 @@ const handleComplete = () => {
         icon: 'none'
       })
     }
-  })
+  }
+  
+  // H5 canvas DOM
+  // #ifdef H5
+  const canvas = document.querySelector('#signatureCanvas')
+  if (canvas) {
+    canvasOptions.canvas = canvas
+  }
+  // #endif
+  
+  // 小程序端可能需要指定组件实例
+  // #ifdef MP
+  canvasOptions.canvasId = 'signatureCanvas'
+  // #endif
+  
+  // 将画布内容转为图片
+  uni.canvasToTempFilePath(canvasOptions)
 }
 
 // 取消签名
@@ -574,6 +691,13 @@ onUnmounted(() => {
 .signature_canvas {
   width: 100%;
   height: 100%;
+  // 防止出现选择
+  user-select: none;
+  -webkit-user-select: none;
+  // 防止出现菜单
+  -webkit-touch-callout: none;
+  // 防止拖拽
+  -webkit-user-drag: none;
 }
 
 .signature_hint {
