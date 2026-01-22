@@ -7,26 +7,55 @@
  * <KeyboardInput v-model="code" type="number" :max-length="6" title="请输入验证码" />
  * <KeyboardInput v-model="password" type="password" :max-length="6" :is-password="true" />
  * <KeyboardInput v-model="idcard" type="idcard" :max-length="18" />
+ * <KeyboardInput v-model="text" type="uppercase" :max-length="10" title="请输入大写内容" />
+ * 
+ * 自定义输入显示区域:
+ * <KeyboardInput v-model="code" type="number">
+ *   <template #display="{ value, focus }">
+ *     <view @click="focus">{{ value || '请输入' }}</view>
+ *   </template>
+ * </KeyboardInput>
 -->
 <template>
   <view class="keyboard_input">
     <!-- 输入框显示区域 -->
     <view class="input_display" @click="handleFocus">
-      <view 
-        v-for="(item, index) in maxLength" 
-        :key="index"
-        class="input_box"
-        :class="{ 
-          'active': state.focusIndex === index,
-          'filled': state.valueArray[index]
-        }"
+      <!-- 自定义插槽 -->
+      <slot 
+        name="display" 
+        :value="state.valueArray.join('')"
+        :valueArray="state.valueArray"
+        :focus="handleFocus"
+        :clear="clear"
       >
-        <text v-if="state.valueArray[index] && !isPassword" class="input_text">
-          {{ state.valueArray[index] }}
-        </text>
-        <view v-else-if="state.valueArray[index] && isPassword" class="password_dot"></view>
-        <view v-if="state.focusIndex === index && state.showCursor" class="cursor"></view>
-      </view>
+        <!-- 默认显示：单字符输入框（数字、密码、身份证） -->
+        <template v-if="type !== 'uppercase'">
+          <view 
+            v-for="(item, index) in maxLength" 
+            :key="index"
+            class="input_box"
+            :class="{ 
+              'active': state.focusIndex === index,
+              'filled': state.valueArray[index]
+            }"
+          >
+            <text v-if="state.valueArray[index] && !isPassword" class="input_text">
+              {{ state.valueArray[index] }}
+            </text>
+            <view v-else-if="state.valueArray[index] && isPassword" class="password_dot"></view>
+            <view v-if="state.focusIndex === index && state.showCursor" class="cursor"></view>
+          </view>
+        </template>
+        
+        <!-- 默认显示：文本输入框（大写字母） -->
+        <view v-else class="input_text_box">
+          <text v-if="state.valueArray.length > 0" class="input_text_content">
+            {{ state.valueArray.join('') }}
+          </text>
+          <text v-else class="input_placeholder">{{ title }}</text>
+          <view v-if="state.showCursor" class="text_cursor"></view>
+        </view>
+      </slot>
     </view>
     
     <!-- 自定义键盘 -->
@@ -48,7 +77,11 @@
         
         <!-- 键盘按键区域 -->
         <view class="keyboard_body">
-          <view class="keyboard_keys">
+          <!-- 普通键盘（数字、密码、身份证） -->
+          <view 
+            v-if="type !== 'uppercase'"
+            class="keyboard_keys"
+          >
             <view 
               v-for="key in keyboardKeys" 
               :key="key.value"
@@ -62,6 +95,35 @@
             >
               <text v-if="key.type !== 'delete'" class="key_text">{{ key.label }}</text>
               <u-icon v-else name="backspace" size="48" color="#303133"></u-icon>
+            </view>
+          </view>
+          
+          <!-- 大写字母键盘 -->
+          <view v-else class="keyboard_keys keyboard_keys_uppercase">
+            <!-- 数字行 -->
+            <view class="number_row">
+              <view 
+                v-for="key in numberKeys" 
+                :key="key.value"
+                class="key_item key_item_small"
+                @click="handleKeyPress(key)"
+              >
+                <text class="key_text">{{ key.label }}</text>
+              </view>
+            </view>
+            
+            <!-- 字母行 -->
+            <view class="letter_rows">
+              <view 
+                v-for="key in letterKeys" 
+                :key="key.value"
+                class="key_item key_item_small"
+                :class="{ 'key_delete': key.type === 'delete' }"
+                @click="handleKeyPress(key)"
+              >
+                <text v-if="key.type !== 'delete'" class="key_text">{{ key.label }}</text>
+                <u-icon v-else name="backspace" size="40" color="#303133"></u-icon>
+              </view>
             </view>
           </view>
         </view>
@@ -79,7 +141,7 @@ const props = defineProps({
     type: String,
     default: ''
   },
-  // 输入类型：number-数字 idcard-身份证 password-密码 custom-自定义
+  // 输入类型：number-数字 idcard-身份证 password-密码 uppercase-大写字母 custom-自定义
   type: {
     type: String,
     default: 'number'
@@ -156,6 +218,31 @@ const keyboardKeys = computed(() => {
   }
   
   return baseKeys
+})
+
+// 大写键盘 - 数字行
+const numberKeys = computed(() => {
+  if (props.type !== 'uppercase') return []
+  
+  const keys = []
+  for (let i = 0; i <= 9; i++) {
+    keys.push({ label: String(i), value: String(i) })
+  }
+  return keys
+})
+
+// 大写键盘 - 字母行
+const letterKeys = computed(() => {
+  if (props.type !== 'uppercase') return []
+  
+  const keys = []
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
+  letters.forEach(letter => {
+    keys.push({ label: letter, value: letter })
+  })
+  // 删除键
+  keys.push({ label: '删除', value: 'delete', type: 'delete' })
+  return keys
 })
 
 // 监听外部值变化
@@ -307,6 +394,44 @@ onUnmounted(() => {
   }
 }
 
+// 文本输入框（大写字母键盘）
+.input_text_box {
+  position: relative;
+  width: 100%;
+  min-height: 80rpx;
+  padding: 20rpx 32rpx;
+  border: 2rpx solid #dcdfe6;
+  border-radius: 8rpx;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  transition: all 0.3s;
+  
+  &:active {
+    border-color: #5677fc;
+  }
+  
+  .input_text_content {
+    font-size: 32rpx;
+    color: #303133;
+    word-break: break-all;
+    line-height: 1.5;
+  }
+  
+  .input_placeholder {
+    font-size: 32rpx;
+    color: #909399;
+  }
+  
+  .text_cursor {
+    width: 2rpx;
+    height: 40rpx;
+    background: #5677fc;
+    margin-left: 4rpx;
+    animation: blink 1s infinite;
+  }
+}
+
 @keyframes blink {
   0%, 50% {
     opacity: 1;
@@ -354,6 +479,27 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 16rpx;
+  
+  &.keyboard_keys_uppercase {
+    display: flex;
+    flex-direction: column;
+    gap: 24rpx;
+  }
+}
+
+// 大写字母键盘布局
+.keyboard_keys_uppercase {
+  .number_row {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 12rpx;
+  }
+  
+  .letter_rows {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 12rpx;
+  }
 }
 
 .key_item {
@@ -388,6 +534,32 @@ onUnmounted(() => {
     font-size: 48rpx;
     font-weight: 500;
     color: #303133;
+  }
+}
+
+// 大写字母键盘特殊样式
+.keyboard_keys_uppercase {
+  .number_row {
+    .key_item {
+      height: 80rpx;
+    }
+  }
+  
+  .letter_rows {
+    .key_item {
+      height: 80rpx;
+    }
+  }
+  
+  .key_item_small {
+    .key_text {
+      font-size: 36rpx;
+    }
+  }
+  
+  .key_delete {
+    grid-column: span 1;
+    background: #f7f8fa;
   }
 }
 </style>

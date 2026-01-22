@@ -33,6 +33,13 @@
         "navigationBarTitleText": "组件示例",
         "navigationStyle": "custom"
       }
+    },
+    {
+      "path": "pages/signature/index",
+      "style": {
+        "navigationBarTitleText": "签名",
+        "navigationStyle": "custom"
+      }
     }
   ],
   "globalStyle": {

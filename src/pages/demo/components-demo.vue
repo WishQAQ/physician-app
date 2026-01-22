@@ -76,6 +76,43 @@
           />
           <text class="item_value">当前值：{{ form.idcard || '未输入' }}</text>
         </view>
+        
+        <!-- 大写字母键盘 -->
+        <view class="demo_item">
+          <text class="item_label">大写字母键盘</text>
+          <KeyboardInput 
+            v-model="form.uppercase"
+            type="uppercase"
+            :max-length="20"
+            title="请输入大写内容"
+            @complete="handleUppercaseComplete"
+          />
+          <text class="item_value">当前值：{{ form.uppercase || '未输入' }}</text>
+        </view>
+        
+        <!-- 自定义显示区域 -->
+        <view class="demo_item">
+          <text class="item_label">自定义显示区域</text>
+          <KeyboardInput 
+            v-model="form.custom"
+            type="number"
+            :max-length="6"
+            title="请输入验证码"
+          >
+            <template #display="{ value, focus, clear }">
+              <view class="custom_display" @click="focus">
+                <view class="custom_display_content">
+                  <text class="custom_label">验证码</text>
+                  <text class="custom_value">{{ value || '点击输入' }}</text>
+                </view>
+                <view v-if="value" class="custom_clear" @click.stop="clear">
+                  <u-icon name="close-circle-fill" size="36" color="#c0c4cc"></u-icon>
+                </view>
+              </view>
+            </template>
+          </KeyboardInput>
+          <text class="item_value">当前值：{{ form.custom || '未输入' }}</text>
+        </view>
       </view>
       
       <!-- 级联选择器示例 -->
@@ -245,6 +282,88 @@
         </view>
       </view>
       
+      <!-- 签名组件示例 -->
+      <view class="demo_section">
+        <view class="section_title">
+          <text class="title_text">签名组件 SignaturePad</text>
+          <text class="title_desc">点击签名区域跳转到全屏签名页面</text>
+        </view>
+        
+        <!-- 默认签名 -->
+        <view class="demo_item">
+          <text class="item_label">默认签名</text>
+          <SignaturePad 
+            v-model="form.signature1"
+            placeholder="请在此处签名"
+            @sign="handleSignComplete"
+          />
+          <text class="item_value">{{ form.signature1 ? '已签名' : '未签名' }}</text>
+        </view>
+        
+        <!-- 自定义样式签名 -->
+        <view class="demo_item">
+          <text class="item_label">自定义样式签名（竖屏）</text>
+          <SignaturePad 
+            v-model="form.signature2"
+            placeholder="医生签名"
+            :height="150"
+            border-color="#5677fc"
+            bg-color="#f0f3ff"
+            border-style="solid"
+            :border-radius="12"
+            placeholder-color="#5677fc"
+            :sign-config="{
+              orientation: 'portrait',
+              penColor: '#5677fc',
+              penWidth: 3
+            }"
+          />
+          <text class="item_value">{{ form.signature2 ? '已签名' : '未签名' }}</text>
+        </view>
+        
+        <!-- 横屏签名 -->
+        <view class="demo_item">
+          <text class="item_label">横屏签名（默认）</text>
+          <SignaturePad 
+            v-model="form.signature4"
+            placeholder="横屏签名"
+            :height="120"
+            :sign-config="{
+              orientation: 'landscape',
+              penColor: '#000000',
+              penWidth: 3
+            }"
+          />
+          <text class="item_value">{{ form.signature4 ? '已签名' : '未签名' }}</text>
+        </view>
+        
+        <!-- 自定义插槽签名 -->
+        <view class="demo_item">
+          <text class="item_label">自定义插槽签名</text>
+          <SignaturePad 
+            v-model="form.signature3"
+            :height="120"
+          >
+            <template #default="{ signature, sign, clear }">
+              <view class="custom_signature" @click="sign">
+                <view v-if="!signature" class="custom_placeholder">
+                  <u-icon name="edit-pen" size="40" color="#909399"></u-icon>
+                  <text class="custom_text">点击进行电子签名</text>
+                </view>
+                <view v-else class="custom_signed">
+                  <image :src="signature" class="custom_signature_img" mode="aspectFit" />
+                  <view class="custom_actions">
+                    <text class="custom_action" @click.stop="sign">重签</text>
+                    <text class="custom_action delete" @click.stop="clear">删除</text>
+                  </view>
+                </view>
+              </view>
+            </template>
+          </SignaturePad>
+          <text class="item_value">{{ form.signature3 ? '已签名' : '未签名' }}</text>
+        </view>
+      </view>
+      
       <!-- 操作按钮 -->
       <view class="demo_section">
         <view class="button_group">
@@ -276,12 +395,15 @@ import KeyboardInput from '@/components/common/KeyboardInput.vue'
 import CascadePicker from '@/components/common/CascadePicker.vue'
 import ImageUploader from '@/components/common/ImageUploader.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import SignaturePad from '@/components/common/SignaturePad.vue'
 
 // 表单数据
 const form = reactive({
   code: '',
   password: '',
   idcard: '',
+  uppercase: '',
+  custom: '',
   birthday: [],
   month: [],
   region: [],
@@ -289,7 +411,11 @@ const form = reactive({
   education: [],
   photos: [],
   avatar: [],
-  documents: []
+  documents: [],
+  signature1: '',
+  signature2: '',
+  signature3: '',
+  signature4: ''
 })
 
 // 自定义学历数据
@@ -355,6 +481,26 @@ const handleIdcardComplete = (value) => {
   })
 }
 
+// 车牌号输入完成
+const handlePlateComplete = (value) => {
+  console.log('车牌号输入完成:', value)
+  uni.showToast({
+    title: `车牌号：${value}`,
+    icon: 'none',
+    duration: 1500
+  })
+}
+
+// 大写输入完成
+const handleUppercaseComplete = (value) => {
+  console.log('大写输入完成:', value)
+  uni.showToast({
+    title: `输入内容：${value}`,
+    icon: 'none',
+    duration: 1500
+  })
+}
+
 // 日期选择确认
 const handleDateConfirm = (values, labels) => {
   console.log('选择的日期:', values, labels)
@@ -390,6 +536,16 @@ const handleReload = () => {
   console.log('重新加载')
 }
 
+// 签名完成
+const handleSignComplete = (signature) => {
+  console.log('签名完成:', signature)
+  uni.showToast({
+    title: '签名成功',
+    icon: 'success',
+    duration: 1500
+  })
+}
+
 // 提交表单
 const handleSubmit = () => {
   console.log('表单数据:', form)
@@ -416,6 +572,7 @@ const handleSubmit = () => {
     验证码: form.code,
     支付密码: form.password,
     身份证: form.idcard || '未填写',
+    大写输入: form.uppercase || '未填写',
     出生日期: form.birthday.join('-') || '未选择',
     月份: form.month.join('-') || '未选择',
     省市区: form.region.join(' ') || '未选择',
@@ -449,6 +606,8 @@ const handleReset = () => {
         form.code = ''
         form.password = ''
         form.idcard = ''
+        form.uppercase = ''
+        form.custom = ''
         form.birthday = []
         form.month = []
         form.region = []
@@ -457,6 +616,10 @@ const handleReset = () => {
         form.photos = []
         form.avatar = []
         form.documents = []
+        form.signature1 = ''
+        form.signature2 = ''
+        form.signature3 = ''
+        form.signature4 = ''
         
         uni.showToast({
           title: '已重置',
@@ -582,5 +745,112 @@ const handleReset = () => {
   height: constant(safe-area-inset-bottom);
   height: env(safe-area-inset-bottom);
   padding-bottom: 40rpx;
+}
+
+// 自定义显示区域样式
+.custom_display {
+  width: 100%;
+  padding: 24rpx 32rpx;
+  background: #ffffff;
+  border: 2rpx solid #dcdfe6;
+  border-radius: 8rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: all 0.3s;
+  
+  &:active {
+    border-color: #5677fc;
+    background: #f7f8fa;
+  }
+  
+  .custom_display_content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8rpx;
+    
+    .custom_label {
+      font-size: 24rpx;
+      color: #909399;
+    }
+    
+    .custom_value {
+      font-size: 32rpx;
+      color: #303133;
+      font-weight: 500;
+    }
+  }
+  
+  .custom_clear {
+    padding: 8rpx;
+  }
+}
+
+// 自定义签名样式
+.custom_signature {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2rpx dashed #dcdfe6;
+  border-radius: 8rpx;
+  background: #fafafa;
+  
+  &:active {
+    border-color: #5677fc;
+    background: #f0f3ff;
+  }
+}
+
+.custom_placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16rpx;
+  
+  .custom_text {
+    font-size: 24rpx;
+    color: #909399;
+  }
+}
+
+.custom_signed {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  
+  .custom_signature_img {
+    width: 100%;
+    height: 100%;
+  }
+  
+  .custom_actions {
+    position: absolute;
+    top: 8rpx;
+    right: 8rpx;
+    display: flex;
+    gap: 16rpx;
+    
+    .custom_action {
+      padding: 8rpx 16rpx;
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 4rpx;
+      font-size: 20rpx;
+      color: #5677fc;
+      
+      &.delete {
+        color: #f56c6c;
+      }
+      
+      &:active {
+        opacity: 0.7;
+      }
+    }
+  }
 }
 </style>
