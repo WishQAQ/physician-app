@@ -142,10 +142,15 @@ const areaStyle = computed(() => {
 
 // 点击签名
 const handleSign = () => {
+  // 获取当前页面路径作为来源页面
+  const pages = getCurrentPages()
+  const currentPage = pages[pages.length - 1]
+  const fromPage = currentPage.route || ''
+  
   const config = encodeURIComponent(JSON.stringify(props.signConfig))
   
   uni.navigateTo({
-    url: `/pages/signature/index?config=${config}`,
+    url: `/pages/signature/index?config=${config}&fromPage=${encodeURIComponent(fromPage)}`,
     events: {
       // 监听签名完成事件
       signatureComplete: (data) => {

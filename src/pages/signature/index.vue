@@ -134,6 +134,9 @@ const config = reactive({
   ...JSON.parse(decodeURIComponent(options.config || '{}'))
 })
 
+// 来源页面信息
+const fromPage = options.fromPage ? decodeURIComponent(options.fromPage) : ''
+
 // 画布相关
 const state = reactive({
   canvasContext: null,
@@ -508,7 +511,55 @@ const handleComplete = () => {
         })
       }
       
-      uni.navigateBack()
+      // 使用相同的返回逻辑
+      if (fromPage) {
+        // 检查页面栈中是否存在来源页面
+        const pages = getCurrentPages()
+        const hasFromPage = pages.some(page => page.route === fromPage)
+        
+        if (hasFromPage) {
+          // 如果来源页面在页面栈中，直接返回
+          uni.navigateBack()
+        } else {
+          // 如果来源页面不在页面栈中（可能被清理了），重新跳转到来源页面
+          uni.redirectTo({
+            url: `/${fromPage}`,
+            fail: () => {
+              // 如果跳转失败，返回首页
+              uni.switchTab({
+                url: '/pages/home/index',
+                fail: () => {
+                  // 如果首页也跳转失败，使用默认返回
+                  uni.navigateBack({
+                    fail: () => {
+                      // 最后的兜底方案
+                      uni.reLaunch({
+                        url: '/pages/home/index'
+                      })
+                    }
+                  })
+                }
+              })
+            }
+          })
+        }
+      } else {
+        // 没有来源页面信息，使用默认返回
+        uni.navigateBack({
+          fail: () => {
+            // 如果返回失败，跳转到首页
+            uni.switchTab({
+              url: '/pages/home/index',
+              fail: () => {
+                // 最后的兜底方案
+                uni.reLaunch({
+                  url: '/pages/home/index'
+                })
+              }
+            })
+          }
+        })
+      }
     },
     fail: (err) => {
       console.error('生成签名图片失败:', err)
@@ -538,18 +589,70 @@ const handleComplete = () => {
 
 // 取消签名
 const handleCancel = () => {
+  const exitSignature = () => {
+    // 如果有来源页面信息，尝试返回到指定页面
+    if (fromPage) {
+      // 检查页面栈中是否存在来源页面
+      const pages = getCurrentPages()
+      const hasFromPage = pages.some(page => page.route === fromPage)
+      
+      if (hasFromPage) {
+        // 如果来源页面在页面栈中，直接返回
+        uni.navigateBack()
+      } else {
+        // 如果来源页面不在页面栈中（可能被清理了），重新跳转到来源页面
+        uni.redirectTo({
+          url: `/${fromPage}`,
+          fail: () => {
+            // 如果跳转失败，返回首页
+            uni.switchTab({
+              url: '/pages/home/index',
+              fail: () => {
+                // 如果首页也跳转失败，使用默认返回
+                uni.navigateBack({
+                  fail: () => {
+                    // 最后的兜底方案
+                    uni.reLaunch({
+                      url: '/pages/home/index'
+                    })
+                  }
+                })
+              }
+            })
+          }
+        })
+      }
+    } else {
+      // 没有来源页面信息，使用默认返回
+      uni.navigateBack({
+        fail: () => {
+          // 如果返回失败，跳转到首页
+          uni.switchTab({
+            url: '/pages/home/index',
+            fail: () => {
+              // 最后的兜底方案
+              uni.reLaunch({
+                url: '/pages/home/index'
+              })
+            }
+          })
+        }
+      })
+    }
+  }
+  
   if (state.hasSignature) {
     uni.showModal({
       title: '提示',
       content: '确定要放弃当前签名吗？',
       success: (res) => {
         if (res.confirm) {
-          uni.navigateBack()
+          exitSignature()
         }
       }
     })
   } else {
-    uni.navigateBack()
+    exitSignature()
   }
 }
 

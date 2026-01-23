@@ -54,7 +54,8 @@ const signatureRef = ref(null)
 
 // 状态管理
 const state = reactive({
-  hasSignature: false
+  hasSignature: false,
+  fromPage: '' // 来源页面路径
 })
 
 // 签名配置
@@ -95,6 +96,15 @@ onMounted(() => {
       Object.assign(config, pageConfig)
     } catch (error) {
       console.error('解析签名配置失败:', error)
+    }
+  }
+  
+  // 保存来源页面信息
+  if (options.fromPage) {
+    try {
+      state.fromPage = decodeURIComponent(options.fromPage)
+    } catch (error) {
+      console.error('解析来源页面失败:', error)
     }
   }
   
@@ -186,7 +196,56 @@ const exitSignature = () => {
   if (isLandscape.value) {
     unlockOrientation()
   }
-  uni.navigateBack()
+  
+  // 如果有来源页面信息，尝试返回到指定页面
+  if (state.fromPage) {
+    // 检查页面栈中是否存在来源页面
+    const pages = getCurrentPages()
+    const hasFromPage = pages.some(page => page.route === state.fromPage)
+    
+    if (hasFromPage) {
+      // 如果来源页面在页面栈中，直接返回
+      uni.navigateBack()
+    } else {
+      // 如果来源页面不在被清理，重新跳转到来源页面
+      uni.redirectTo({
+        url: `/${state.fromPage}`,
+        fail: () => {
+          // 如果跳转失败，返回首页
+          uni.switchTab({
+            url: '/pages/home/index',
+            fail: () => {
+              // 如果首页也跳转失败，使用默认返回
+              uni.navigateBack({
+                fail: () => {
+                  // 兜底
+                  uni.reLaunch({
+                    url: '/pages/home/index'
+                  })
+                }
+              })
+            }
+          })
+        }
+      })
+    }
+  } else {
+    // 没有来源页面信息，使用默认返回
+    uni.navigateBack({
+      fail: () => {
+        // 如果返回失败，跳转到首页
+        uni.switchTab({
+          url: '/pages/home/index',
+          fail: () => {
+            // 最后的兜底方案
+            uni.reLaunch({
+              url: '/pages/home/index'
+            })
+          }
+        })
+      }
+    })
+  }
 }
 
 // 恢复屏幕方向
